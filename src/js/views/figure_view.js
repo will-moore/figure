@@ -614,11 +614,11 @@
 
             var self = this;
             options = options || {};
-            var figureName = this.model.get('figureName');
-            if (!figureName) {
-                var defaultName = this.model.getDefaultFigureName();
-                figureName = prompt("Enter Figure Name", defaultName);
+            var defaultName = this.model.get('figureName');
+            if (!defaultName) {
+                defaultName = this.model.getDefaultFigureName();
             }
+            var figureName = prompt("Enter Figure Name", defaultName);
 
             var nav = function(data){
                 // Update URL to new file (with ID)
