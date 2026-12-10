@@ -251,12 +251,12 @@ export class LabelSuggestions {
      */
     _setup_event_listeners() {
         var self = this;
-        if (this.$suggestions_toggle.length) {
-            this.$suggestions_toggle.on('click', function(e) {
-                e.preventDefault();
-                self.toggle_suggestions();
-            });
-        }
+        // if (this.$suggestions_toggle.length) {
+        //     this.$suggestions_toggle.on('click', function(e) {
+        //         e.preventDefault();
+        //         self.toggle_suggestions();
+        //     });
+        // }
     }
 
     /**
