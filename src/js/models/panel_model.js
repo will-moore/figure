@@ -1033,7 +1033,7 @@
             return this.get('orig_width') * this.get('orig_height') > MAX_PLANE_SIZE;
         },
 
-        get_zarr_img_src: async function(force_no_padding, targetSize, signal) {
+        get_zarr_img_src: async function(force_no_padding, targetSize) {
             var rect;
             if (this.is_big_image()) {
                 rect = this.getViewportAsRect();
@@ -1049,16 +1049,16 @@
                 // as long as targetSize doesn't change. So we can afford to render at higher resolution...
                 targetSize = Math.max(targetSize, 2000);
             }
-            return renderZarrToSrc(this.get('imageId'), this.get('zarr'), this.get('theZ'), this.get('theT'), this.get('channels'), rect, targetSize, signal);
+            return renderZarrToSrc(this.get('imageId'), this.get('zarr'), this.get('theZ'), this.get('theT'), this.get('channels'), rect, targetSize);
         },
 
-        get_img_src: async function(force_no_padding, signal) {
+        get_img_src: async function(force_no_padding) {
             // async function since zarr src is the rendered image data
             if (this.get("zarr")) {
                 // use current size to choose resolution level...
                 let targetSize = 4 * Math.max(this.get('width'), this.get('height'));
                 targetSize = Math.max(targetSize, 500);
-                return this.get_zarr_img_src(force_no_padding, targetSize, signal);
+                return this.get_zarr_img_src(force_no_padding, targetSize);
             }
             var chs = this.get('channels');
             var cStrings = chs.map(function(c, i){

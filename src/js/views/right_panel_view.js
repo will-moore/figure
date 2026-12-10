@@ -952,7 +952,6 @@
                 .attr({"max": 1000})
                 .on("input", (event) => {
                     let val = Math.round(parseFloat(event.target.value));
-                    this.cancel_preview_request();
                     this.update_img_css(val, 0, 0);
                     $('#vp_zoom_value').val(val);
                 })
@@ -993,7 +992,6 @@
         },
 
         mousedown: function(event) {
-            this.cancel_preview_request();
             this.dragging = true;
             this.dragstart_x = event.clientX;
             this.dragstart_y = event.clientY;
@@ -1089,7 +1087,6 @@
 
         // called by the parent View before .remove()
         clear: function() {
-            this.cancel_preview_request();
             // clean up zoom slider etc
             $("#vp_zoom_slider").off();
             $("#vp_zoom_value").off();
@@ -1176,6 +1173,11 @@
             }
             this.models.forEach(function(m){
                 var img_id = "image_" + Math.random();
+                // src is async, so we set an id instead. When src returns we
+                // use the ID to find the element and set the src.
+                m.get_img_src().then(src => {
+                    document.getElementById(img_id).src = src;
+                });
                 var img_css = m.get_vp_img_css(m.get('zoom'), frame_w, frame_h);
                 // placeholder transparent gif
                 img_css.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -1188,65 +1190,26 @@
             return imgs_css;
         },
 
-        cancel_preview_request: function() {
-            if (!this.preview_request) return;
-            const request = this.preview_request;
-            this.preview_request = undefined;
-            request.controller.abort();
-            request.images.off("load error").removeAttr("src").remove();
-            this.$vp_img = $(".vp_img", this.$el);
-        },
-
-        load_preview_images: function(images) {
-            const request = {
-                controller: new AbortController(),
-                images: images
-            };
-            this.preview_request = request;
-            let remaining = images.length;
-            this.models.forEach((model, index) => {
-                const image = images.eq(index);
-                model.get_img_src(false, request.controller.signal).then(src => {
-                    if (this.preview_request !== request) return;
-                    if (!src) throw new Error("Preview image source is empty");
-                    image.one("load", () => {
-                        if (this.preview_request !== request) return;
-                        if (--remaining === 0) {
-                            this.$vp_img.not(images).remove();
-                            images.off("load error");
-                            images.show();
-                            this.$vp_img = images;
-                            this.preview_request = undefined;
-                        }
-                    }).one("error", () => {
-                        if (this.preview_request !== request) return;
-                        console.error("Failed to load preview image", src);
-                        this.cancel_preview_request();
-                    });
-                    image.attr("src", src);
-                }).catch(error => {
-                    if (error.name === "AbortError") return;
-                    console.error("Failed to render preview image", error);
-                    if (this.preview_request === request) this.cancel_preview_request();
-                });
-            });
-        },
-
         rerender_image_change: function() {
-            this.cancel_preview_request();
+            // Render a change to image without removing old image
+            // by adding new image over top!
             var json = {};
             json.imgs_css = this.get_imgs_css();
             json.opacity = 1/json.imgs_css.length;
             var html = this.inner_template(json);
-            var images = $(html).filter(".vp_img").removeAttr("src").hide();
-            this.$vp_frame.append(images);
+            // We add this over the top of existing images
+            // So they remain visible while new image is loading
+            // If we're viewing multiple images (with opacity) we
+            // don't want to see through to old images
+            if (json.imgs_css.length > 1) {
+                this.$vp_img.remove();
+            }
+            this.$vp_frame.append(html);
+            // update this to include new images
             this.$vp_img = $(".vp_img", this.$el);
-            this.load_preview_images(images);
         },
 
         render: function() {
-
-            this.cancel_preview_request();
 
             // render child view
             this.zmView.render();
@@ -1278,8 +1241,6 @@
 
             this.$vp_frame = $(".vp_frame", this.$el);  // cache for later
             this.$vp_img = $(".vp_img", this.$el);
-            this.$vp_img.removeAttr("src").hide();
-            this.load_preview_images(this.$vp_img);
             this.zoom_avg = zoom >> 0;
             this.$vp_zoom_value.val(this.zoom_avg);
             // zoom may be > 1000 if set by 'crop'
