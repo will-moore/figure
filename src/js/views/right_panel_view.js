@@ -939,6 +939,10 @@
             this.models = opts.models;
             var self = this;
 
+            this.onPreviewMouseMove = this.mousemove.bind(this);
+            this.onPreviewMouseUp = this.mouseup.bind(this);
+            this.onPreviewWindowBlur = () => this.finishPreviewDrag();
+
             this.models.forEach(function(m){
                 self.listenTo(m,
                     'change:width change:height change:rotation change:z_projection change:z_start change:z_end change:min_export_dpi change:vertical_flip change:horizontal_flip',
@@ -987,46 +991,60 @@
 
         events: {
             "mousedown .vp_img": "mousedown",
-            "mousemove .vp_img": "mousemove",
-            "mouseup .vp_img": "mouseup",
         },
 
         mousedown: function(event) {
+            if (this.dragging) return false;
             this.dragging = true;
-            this.dragstart_x = event.clientX;
-            this.dragstart_y = event.clientY;
+            this.dragButton = event.button;
+            this.dragButtonMask = event.button === 1 ? 4 :
+                event.button === 2 ? 2 : 1 << event.button;
+            this.dragstart_x = this.draglast_x = event.clientX;
+            this.dragstart_y = this.draglast_y = event.clientY;
             this.r = this.models.head().get('rotation');
+            window.addEventListener("mousemove", this.onPreviewMouseMove, true);
+            window.addEventListener("mouseup", this.onPreviewMouseUp, true);
+            window.addEventListener("blur", this.onPreviewWindowBlur);
             return false;
         },
 
         mouseup: function(event) {
-            var dx = event.clientX - this.dragstart_x,
-                dy = event.clientY - this.dragstart_y;
+            if (!this.dragging || event.button !== this.dragButton) return;
+            this.draglast_x = event.clientX;
+            this.draglast_y = event.clientY;
+            this.finishPreviewDrag();
+        },
+
+        mousemove: function(event) {
+            if (!this.dragging) return;
+            if (typeof event.buttons === "number" && !(event.buttons & this.dragButtonMask)) {
+                this.finishPreviewDrag();
+                return;
+            }
+            this.draglast_x = event.clientX;
+            this.draglast_y = event.clientY;
+            this.updatePreviewDrag(false);
+        },
+
+        updatePreviewDrag: function(save) {
+            var dx = this.draglast_x - this.dragstart_x,
+                dy = this.draglast_y - this.dragstart_y;
             if (this.r !== 0) {
                 var xy = this.correct_rotation(dx, dy);
                 dx = xy.dx;
                 dy = xy.dy;
             }
-            // Save then re-render
-            this.update_img_css(this.zoom_avg, dx, dy, true);
-            // Need to re-render for BIG images
-            this.rerender_image_change();
-            this.dragging = false;
-            return false;
+            this.update_img_css(this.zoom_avg, dx, dy, save);
         },
 
-        mousemove: function(event) {
-            if (this.dragging) {
-                var dx = event.clientX - this.dragstart_x,
-                    dy = event.clientY - this.dragstart_y;
-                if (this.r !== 0) {
-                    var xy = this.correct_rotation(dx, dy);
-                    dx = xy.dx;
-                    dy = xy.dy;
-                }
-                this.update_img_css(this.zoom_avg, dx, dy);
-            }
-            return false;
+        finishPreviewDrag: function(rerender = true) {
+            if (!this.dragging) return;
+            this.dragging = false;
+            window.removeEventListener("mousemove", this.onPreviewMouseMove, true);
+            window.removeEventListener("mouseup", this.onPreviewMouseUp, true);
+            window.removeEventListener("blur", this.onPreviewWindowBlur);
+            this.updatePreviewDrag(true);
+            if (rerender) this.rerender_image_change();
         },
 
         handle_user_zoom: function(event){
@@ -1087,6 +1105,7 @@
 
         // called by the parent View before .remove()
         clear: function() {
+            this.finishPreviewDrag(false);
             // clean up zoom slider etc
             $("#vp_zoom_slider").off();
             $("#vp_zoom_value").off();
