@@ -279,7 +279,8 @@ function dtypeToPixelsType(dtype) {
   return dt;
 };
 
-export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect, targetSize=500) {
+export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect, targetSize=500, signal) {
+  signal?.throwIfAborted();
   let paths = attrs.multiscales[0].datasets.map((d) => d.path);
   // for v0.3 each axes is a string, for v0.4+ it is an object
   let axes = attrs.multiscales[0].axes?.map((a) => a.name || a);
@@ -349,10 +350,12 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
   if (ZARRITA_ARRAY_CACHE[storeArrayPath]) {
     arr = ZARRITA_ARRAY_CACHE[storeArrayPath];
   } else {
-    let store = new zarr.FetchStore(source + "/" + path);
+    let store = new zarr.FetchStore(source + "/" + path,
+      signal ? {overrides: {signal}} : undefined);
     arr = await zarr.open(store, { kind: "array" });
-    ZARRITA_ARRAY_CACHE[storeArrayPath] = arr;
+    if (!signal) ZARRITA_ARRAY_CACHE[storeArrayPath] = arr;
   }
+  signal?.throwIfAborted();
 
   let chDim = axes.indexOf("c");
   let shape = zarrays[path].shape;
@@ -432,7 +435,7 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
       if (ZARR_DATA_CACHE[cacheKey] !== "pending") {
         console.log("RETURN cache!", ZARR_DATA_CACHE[cacheKey]);
         return ZARR_DATA_CACHE[cacheKey];
-      } else {
+      } else if (!signal) {
         // data is pending...
         console.log("PENDING cache...", cacheKey);
         // wait until data is populated, check every 100ms
@@ -448,6 +451,16 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
       }
     }
 
+    // Cancellable preview requests must not own a cache entry shared with other views.
+    if (signal) {
+      return zarr.get(arr, slices, {opts: {signal}}).then((data) => {
+        if (ZARR_DATA_CACHE[cacheKey] !== "pending") {
+          ZARR_DATA_CACHE[cacheKey] = data;
+        }
+        return data;
+      });
+    }
+
     // "pending" flag to avoid duplicate loads
     ZARR_DATA_CACHE[cacheKey] = "pending";
     return zarr.get(arr, slices).then((data) => {
@@ -458,6 +471,7 @@ export async function renderZarrToSrc(source, attrs, theZ, theT, channels, rect,
   });
 
   let ndChunks = await Promise.all(promises);
+  signal?.throwIfAborted();
   let start = new Date().getTime();
   let rbgData = omezarr.renderTo8bitArray(
     ndChunks,
