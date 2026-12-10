@@ -14,8 +14,8 @@ const LABEL_DICTIONARY = {
         label: "Channels",
         keywords: ["labels", "separate", "single", "color"],
         options: [
-            { label: "Single label", value: "[channels]", hint: "All active channel labels together in one line" },
-            { label: "Separate labels - ⚠ overwrites input", value: "[channels labels]", hint: "Will generate one label per active channel.", preformatted: true } // an exceptional label format
+            { label: "Single line", value: "[channels]", hint: "All active channel labels together in one line" },
+            { label: "Multi line", value: "[channels labels]", hint: "Will generate one label per active channel.", preformatted: true } // an exceptional label format
         ],
         hint: "The name of the active channels."
     },
@@ -98,15 +98,15 @@ const LABEL_DICTIONARY = {
         hint: "The height of the current field of view."
     },
     "tags": {
-        label: "Tags - ⚠ overwrites input",
+        label: "Tags",
         keywords: ["annotation"],
-        hint: "⚠ Clears other inputs. All tags for the current image as separate labels (including the tags of the parent objects).",
+        hint: "All tags for the current image as separate labels (including the tags of the parent objects).",
         preformatted: true
     },
     "key-values": {
-        label: "Key-Value Pairs - ⚠ overwrites input",
+        label: "Key-Value Pairs",
         keywords: ["kv", "keyvalue", "map", "annotation"],
-        hint: "⚠ Clears other inputs. Opens a menu to select a key-value pair on the image or its parent objects.",
+        hint: "Opens a menu to select a key-value pair on the image or its parent objects.",
         preformatted: true
     },
     "zoom": {
