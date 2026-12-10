@@ -989,12 +989,15 @@
 
     .label-suggestions {
         position: absolute;
-        top: 100%;
+        bottom: 100%;
         left: 0;
         right: 0;
-        margin-top: 30px;
+        margin-top: 0;
+        margin-bottom: 4px;
         z-index: 1050;
         min-width: 200px;
+        max-height: 485px;
+        overflow-y: auto;
     }
 
     .atop i, .aheight i {
